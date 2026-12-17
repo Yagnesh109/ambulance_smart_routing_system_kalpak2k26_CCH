@@ -74,6 +74,71 @@ def update_hospital_capacity(
         "hospital": hosp
     }
 
+@router.post("/emergencies/{emergency_id}/advance")
+def advance_emergency_stage(
+    emergency_id: str,
+    admin: Dict[str, Any] = Depends(require_admin)
+) -> Dict[str, Any]:
+    """
+    Admin Command Center action:
+    Advance the emergency through its two-stage lifecycle:
+    - If STAGE_1_DISPATCH_TO_PATIENT: Confirms patient pickup, triggers hospital recommendation, sets STAGE_2_PATIENT_TO_HOSPITAL, sets ambulance status EN_ROUTE_TO_HOSPITAL.
+    - If STAGE_2_PATIENT_TO_HOSPITAL: Completes emergency journey, sets COMPLETED, frees ambulance to AVAILABLE.
+    """
+    emergency = db.get_emergency(emergency_id)
+    if not emergency:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Emergency incident not found")
+
+    stage_val = emergency.journey_stage.value if hasattr(emergency.journey_stage, 'value') else str(emergency.journey_stage)
+
+    if stage_val in ["STAGE_1_DISPATCH_TO_PATIENT", "PENDING_DISPATCH"]:
+        updated = db.confirm_pickup_and_recommend_hospital(emergency_id)
+        return {
+            "success": True,
+            "message": "Patient pickup confirmed. Stage 2 Hospital Transfer initiated with optimal route and bed allocation.",
+            "stage": "STAGE_2_PATIENT_TO_HOSPITAL",
+            "emergency": updated
+        }
+    elif stage_val == "STAGE_2_PATIENT_TO_HOSPITAL":
+        updated = db.complete_emergency(emergency_id)
+        return {
+            "success": True,
+            "message": "Patient safely delivered to destination emergency department. Mission completed and vehicle returned to standby.",
+            "stage": "COMPLETED",
+            "emergency": updated
+        }
+    else:
+        return {
+            "success": False,
+            "message": f"Incident is in '{stage_val}' stage.",
+            "emergency": emergency
+        }
+
+@router.post("/emergencies/demo-dispatch")
+def create_demo_emergency(
+    admin: Dict[str, Any] = Depends(require_admin)
+) -> Dict[str, Any]:
+    """
+    Dispatcher shortcut:
+    Quickly spawn a realistic active emergency dispatch for demonstration and live testing.
+    """
+    from app.models.schemas import Coordinate, EmergencyCategory, SeverityLevel
+    incident = db.create_emergency_and_dispatch(
+        caller_name="Dr. Sunita Rao (On-Scene Medic)",
+        caller_phone="+91-98450-11223",
+        patient_name="Rajesh Sharma (52y)",
+        category=EmergencyCategory.CARDIAC,
+        severity=SeverityLevel.CRITICAL,
+        description="Acute cardiac distress, ST-elevation suspected, requires immediate ALS transport and cardiac catheterization facility.",
+        pickup_address="Sony World Junction, 80 Feet Rd, Koramangala 4th Block",
+        pickup_coord=Coordinate(lat=12.9350, lon=77.6250)
+    )
+    return {
+        "success": True,
+        "message": f"Demo emergency {incident.id} spawned and dispatched with priority ALS unit.",
+        "emergency": incident
+    }
+
 @router.post("/system/reset")
 def reset_system_data(admin: Dict[str, Any] = Depends(require_admin)) -> Dict[str, Any]:
     """Reset the entire simulation state to pristine seed data (stations, fleet, hospitals, routes)."""

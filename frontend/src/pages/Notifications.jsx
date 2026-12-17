@@ -92,7 +92,7 @@ export default function Notifications() {
             System Notification Center
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time auditable operational alerts across Solapur ambulance dispatch, triage assessments, and graph reroutings.
+            Real-time auditable operational alerts across ambulance dispatch, triage assessments, and graph reroutings.
           </p>
         </div>
 

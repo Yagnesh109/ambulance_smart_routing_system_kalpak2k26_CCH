@@ -1,7 +1,107 @@
 import math
 import heapq
+import requests
 from typing import Dict, List, Tuple, Optional, Any
 from app.models.schemas import Coordinate, RouteInfo
+from app.config import settings
+
+def decode_google_polyline(polyline_str: str) -> List[Coordinate]:
+    """Decode a Google Maps encoded polyline into GPS Coordinates."""
+    index, lat, lng = 0, 0, 0
+    coordinates: List[Coordinate] = []
+    length = len(polyline_str)
+
+    while index < length:
+        shift, result = 0, 0
+        while True:
+            byte = ord(polyline_str[index]) - 63
+            index += 1
+            result |= (byte & 0x1F) << shift
+            shift += 5
+            if not byte >= 0x20:
+                break
+        dlat = ~(result >> 1) if (result & 1) else (result >> 1)
+        lat += dlat
+
+        shift, result = 0, 0
+        while True:
+            byte = ord(polyline_str[index]) - 63
+            index += 1
+            result |= (byte & 0x1F) << shift
+            shift += 5
+            if not byte >= 0x20:
+                break
+        dlng = ~(result >> 1) if (result & 1) else (result >> 1)
+        lng += dlng
+
+        coordinates.append(Coordinate(lat=round(lat / 1e5, 6), lon=round(lng / 1e5, 6)))
+
+    return coordinates
+
+def fetch_google_directions(origin: Coordinate, dest: Coordinate, api_key: str, is_reroute: bool = False, reroute_reason: Optional[str] = None) -> Optional[RouteInfo]:
+    """Query real Google Directions API for driving routes (Swiggy/Zomato style road curves)."""
+    try:
+        url = "https://maps.googleapis.com/maps/api/directions/json"
+        params = {
+            "origin": f"{origin.lat},{origin.lon}",
+            "destination": f"{dest.lat},{dest.lon}",
+            "mode": "driving",
+            "traffic_model": "best_guess",
+            "departure_time": "now",
+            "key": api_key
+        }
+        res = requests.get(url, params=params, timeout=5)
+        if res.status_code == 200:
+            data = res.json()
+            if data.get("status") == "OK" and len(data.get("routes", [])) > 0:
+                primary_route = data["routes"][0]
+                encoded_polyline = primary_route.get("overview_polyline", {}).get("points", "")
+                legs = primary_route.get("legs", [])
+                
+                dist_meters = sum(leg.get("distance", {}).get("value", 0) for leg in legs)
+                dur_seconds = sum(leg.get("duration", {}).get("value", 0) for leg in legs)
+
+                coords = decode_google_polyline(encoded_polyline) if encoded_polyline else [origin, dest]
+
+                return RouteInfo(
+                    algorithm="Google Maps Real Road Directions (Swiggy/Zomato Live Routing)",
+                    path_nodes=["GMAPS_ORIGIN", "GMAPS_DEST"],
+                    coordinates=coords,
+                    total_distance_km=round(dist_meters / 1000.0, 2),
+                    total_duration_minutes=round(dur_seconds / 60.0, 1),
+                    is_rerouted=is_reroute,
+                    reroute_reason=reroute_reason
+                )
+    except Exception as e:
+        print(f"[Google Maps API] Request notice: {e}")
+    return None
+
+def fetch_osrm_route(origin: Coordinate, dest: Coordinate, is_reroute: bool = False, reroute_reason: Optional[str] = None) -> Optional[RouteInfo]:
+    """Query real road street network (like Google/Swiggy routing)."""
+    try:
+        url = f"http://router.project-osrm.org/route/v1/driving/{origin.lon},{origin.lat};{dest.lon},{dest.lat}?overview=full&geometries=geojson"
+        res = requests.get(url, headers={"User-Agent": "MediRouteEmergency/1.0"}, timeout=4)
+        if res.status_code == 200:
+            data = res.json()
+            if data.get("code") == "Ok" and len(data.get("routes", [])) > 0:
+                r = data["routes"][0]
+                geojson_coords = r.get("geometry", {}).get("coordinates", [])
+                coords = [Coordinate(lat=c[1], lon=c[0]) for c in geojson_coords]
+                dist_m = r.get("distance", 0.0)
+                dur_s = r.get("duration", 0.0)
+
+                return RouteInfo(
+                    algorithm="Real-Time Road Network Directions (High-Res Street Snapping)",
+                    path_nodes=["STREET_ORIGIN", "STREET_DEST"],
+                    coordinates=coords,
+                    total_distance_km=round(dist_m / 1000.0, 2),
+                    total_duration_minutes=round(dur_s / 60.0, 1),
+                    is_rerouted=is_reroute,
+                    reroute_reason=reroute_reason
+                )
+    except Exception as e:
+        print(f"[Road Routing API] Notice: {e}")
+    return None
 
 def haversine_distance_meters(coord1: Coordinate, coord2: Coordinate) -> float:
     """Calculate great-circle distance between two GPS coordinates in meters."""
@@ -237,7 +337,53 @@ class DynamicRoutingEngine:
         return full_path, total_dist_meters, best_cost
 
     def compute_route(self, origin_coord: Coordinate, dest_coord: Coordinate, is_reroute: bool = False, reroute_reason: Optional[str] = None) -> Optional[RouteInfo]:
-        """Compute complete RouteInfo object between two arbitrary coordinates."""
+        """
+        Compute high-accuracy real-world road route between two arbitrary coordinates.
+        1. If dynamic roadblock or reroute is requested, or any road is blocked:
+           Uses the Bidirectional A*-DEC graph engine to find the true bypass detour avoiding blocked edges.
+        2. In normal clear conditions:
+           Uses Google Directions (if configured) or real-time road snapping (OSRM),
+           falling back to Bidirectional A*.
+        """
+        has_blocked_edges = any(e.get("is_blocked", False) for e in self.edges)
+
+        # 1. When a dynamic roadblock is active or a reroute is explicitly requested:
+        # Strictly run Bidirectional A* on the internal graph with dynamic edge costs (DEC)
+        if is_reroute or has_blocked_edges:
+            source_node = self.find_nearest_node(origin_coord)
+            target_node = self.find_nearest_node(dest_coord)
+
+            result = self.bidirectional_astar(source_node, target_node)
+            if result:
+                path_nodes, total_distance_meters, total_time_seconds = result
+                coords: List[Coordinate] = [origin_coord]
+                for n_id in path_nodes:
+                    n_data = self.nodes[n_id]
+                    coords.append(Coordinate(lat=n_data["lat"], lon=n_data["lon"]))
+                coords.append(dest_coord)
+
+                return RouteInfo(
+                    algorithm="Bidirectional A* with Dynamic Edge Cost (Bidirectional A*-DEC Detour)",
+                    path_nodes=path_nodes,
+                    coordinates=coords,
+                    total_distance_km=round(total_distance_meters / 1000.0, 2),
+                    total_duration_minutes=round(total_time_seconds / 60.0, 1),
+                    is_rerouted=is_reroute or has_blocked_edges,
+                    reroute_reason=reroute_reason or "Dynamic detour around active road obstruction"
+                )
+
+        # 2. Real Google Maps Directions API (Swiggy/Zomato style)
+        if settings.has_google_maps_key:
+            g_route = fetch_google_directions(origin_coord, dest_coord, settings.GOOGLE_MAPS_API_KEY, is_reroute, reroute_reason)
+            if g_route and len(g_route.coordinates) >= 2:
+                return g_route
+
+        # 3. Real Road Street Snapping (High-resolution curves)
+        road_route = fetch_osrm_route(origin_coord, dest_coord, is_reroute, reroute_reason)
+        if road_route and len(road_route.coordinates) >= 2:
+            return road_route
+
+        # 4. Fallback: Standard Bidirectional A*
         source_node = self.find_nearest_node(origin_coord)
         target_node = self.find_nearest_node(dest_coord)
 
@@ -246,11 +392,21 @@ class DynamicRoutingEngine:
             return None
 
         path_nodes, total_distance_meters, total_time_seconds = result
+        coords: List[Coordinate] = [origin_coord]
+        for n_id in path_nodes:
+            n_data = self.nodes[n_id]
+            coords.append(Coordinate(lat=n_data["lat"], lon=n_data["lon"]))
+        coords.append(dest_coord)
 
-        # Assemble coordinate polyline
-        coords: List[Coordinate] = []
-        # Origin exact coordinate
-        coords.append(origin_coord)
+        return RouteInfo(
+            algorithm="Bidirectional A* with Dynamic Edge Cost (Bidirectional A*-DEC)",
+            path_nodes=path_nodes,
+            coordinates=coords,
+            total_distance_km=round(total_distance_meters / 1000.0, 2),
+            total_duration_minutes=round(total_time_seconds / 60.0, 1),
+            is_rerouted=is_reroute,
+            reroute_reason=reroute_reason
+        )
         for n_id in path_nodes:
             n_data = self.nodes[n_id]
             coords.append(Coordinate(lat=n_data["lat"], lon=n_data["lon"]))

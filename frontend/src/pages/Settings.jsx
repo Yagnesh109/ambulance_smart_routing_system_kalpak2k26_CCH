@@ -277,7 +277,7 @@ export default function Settings() {
               <input
                 type="text"
                 disabled
-                value="Solapur Urban & Industrial Sector, Maharashtra (17.6599° N, 75.9064° E)"
+                value="Metropolitan Command Sector (12.9352° N, 77.6250° E)"
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 font-medium"
               />
             </div>
@@ -293,7 +293,7 @@ export default function Settings() {
               Prototype Reset & Evaluation Controls
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Used during hackathon demonstration to return the application state to the fresh initial Solapur scenario.
+              Used during demonstration to return the application state to the fresh initial baseline scenario.
             </p>
           </div>
 

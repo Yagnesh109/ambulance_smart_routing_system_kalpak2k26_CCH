@@ -242,7 +242,7 @@ export default function AmbulanceAssignment() {
         <div className="p-6 rounded-3xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-center space-x-3">
           <AlertTriangle className="w-6 h-6 text-red-600 shrink-0" />
           <div>
-            <p className="font-bold text-sm">No Available Ambulance Found in Solapur Network</p>
+            <p className="font-bold text-sm">No Available Ambulance Found in Network</p>
             <p className="text-red-700 mt-0.5">
               All ambulances are currently busy, assigned, or out of service. Release fleet units in Ambulance Fleet Management or wait for trip completions.
             </p>
@@ -256,7 +256,7 @@ export default function AmbulanceAssignment() {
           <div>
             <h3 className="font-bold text-slate-900 text-base">All Candidate Fleet Evaluation Comparison</h3>
             <p className="text-xs text-slate-500">
-              Transparent multi-criteria evaluation of all ambulances in the Solapur EMS network
+              Transparent multi-criteria evaluation of all ambulances in the EMS network
             </p>
           </div>
           <span className="text-xs font-bold text-slate-500">

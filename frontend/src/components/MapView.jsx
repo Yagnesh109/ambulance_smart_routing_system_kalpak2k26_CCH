@@ -122,6 +122,7 @@ export default function MapView({
   let allCoords = [];
   if (safeRouteCoords.length > 0) allCoords.push(...safeRouteCoords);
   if (safeAltCoords.length > 0) allCoords.push(...safeAltCoords);
+  if (safeBlockedCoords.length > 0) allCoords.push(...safeBlockedCoords);
   if (markers && markers.length > 0) {
     markers.forEach(m => {
       const pt = toLatLng(m.coords);

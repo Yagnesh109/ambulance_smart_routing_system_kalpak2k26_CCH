@@ -56,24 +56,48 @@ class ApiService {
   // 1. Driver Login
   static Future<Map<String, dynamic>> login(String username, String password) async {
     await loadBaseUrl();
-    final url = Uri.parse('$baseUrl/auth/login');
-    try {
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'username': username, 'password': password}),
-      ).timeout(const Duration(seconds: 8));
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        await saveSession(data);
-        return {'success': true, 'data': data};
-      } else {
-        return {'success': false, 'message': 'Invalid driver credentials (${response.statusCode})'};
+    // Candidate URLs for automatic fallback recovery
+    final candidates = <String>[
+      baseUrl,
+      'http://10.0.2.2:8000/api', // Standard Android Emulator loopback
+      'http://172.20.67.74:8000/api', // Host PC Wi-Fi IP
+      'http://127.0.0.1:8000/api',
+      'http://localhost:8000/api',
+    ].toSet().toList();
+
+    String lastError = '';
+
+    for (final candidate in candidates) {
+      try {
+        final url = Uri.parse('$candidate/auth/login');
+        final response = await http.post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'username': username, 'password': password}),
+        ).timeout(const Duration(seconds: 3));
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          await saveSession(data);
+          // Persist working URL so subsequent calls use it directly
+          await setBaseUrl(candidate);
+          return {'success': true, 'data': data};
+        } else if (response.statusCode == 401 || response.statusCode == 400) {
+          return {'success': false, 'message': 'Invalid driver credentials (${response.statusCode})'};
+        } else {
+          lastError = 'Server returned status ${response.statusCode}';
+        }
+      } catch (e) {
+        lastError = e.toString();
+        // Continue to next candidate
       }
-    } catch (e) {
-      return {'success': false, 'message': 'Connection error: $e'};
     }
+
+    return {
+      'success': false,
+      'message': 'Cannot reach backend ($lastError).\n\nIf using Android Emulator, set IP to: http://10.0.2.2:8000/api\nIf using a physical phone, ensure phone and PC are on the same Wi-Fi (http://172.20.67.74:8000/api).'
+    };
   }
 
   // 2. Fetch Driver Active Mission / Dispatch

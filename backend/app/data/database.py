@@ -356,6 +356,17 @@ class SQLiteDatabase:
                 )
                 self.emergencies[inc.id] = inc
 
+            # Automatically upgrade existing active emergencies to high-resolution real street curves
+            for inc in self.emergencies.values():
+                if inc.stage1_route and len(inc.stage1_route.coordinates) <= 8:
+                    amb = self.ambulances.get(inc.assigned_ambulance_id) if inc.assigned_ambulance_id else None
+                    origin = amb.current_location if amb else Coordinate(lat=12.9352, lon=77.6145)
+                    real_route = self.routing_engine.compute_route(origin, inc.pickup_coordinate)
+                    if real_route and len(real_route.coordinates) > 10:
+                        inc.stage1_route = real_route
+                        cursor.execute("UPDATE emergencies SET stage1_route = ? WHERE id = ?", (serialize_json(real_route), inc.id))
+            conn.commit()
+
     # User lookup
     def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
         user_id = self.username_index.get(username)
@@ -451,8 +462,17 @@ class SQLiteDatabase:
             journey_stage=JourneyStage.PENDING_DISPATCH
         )
 
-        # Dispatch selection
+        # Dispatch selection: Prioritize Driver 1 mobile unit (AMB_ALS_01)
+        amb01 = self.ambulances.get("AMB_ALS_01")
+        if amb01 and amb01.status != AmbulanceStatus.AVAILABLE:
+            # Clear previous active emergency so single driver receives incoming request
+            amb01.status = AmbulanceStatus.AVAILABLE
+            amb01.active_emergency_id = None
+
         available_ambs = [a for a in self.ambulances.values() if a.status == AmbulanceStatus.AVAILABLE]
+        if amb01 and amb01 not in available_ambs:
+            available_ambs.insert(0, amb01)
+
         dispatch_result = self.dispatch_optimizer.select_best_ambulance(
             pickup_coord=pickup_coord,
             severity=severity,
@@ -600,8 +620,6 @@ class SQLiteDatabase:
             conn.commit()
 
         rerouted_incidents: List[str] = []
-        if not is_blocked:
-            return rerouted_incidents
 
         for inc_id, inc in self.emergencies.items():
             if inc.journey_stage in [JourneyStage.STAGE_1_DISPATCH_TO_PATIENT, JourneyStage.STAGE_2_PATIENT_TO_HOSPITAL]:
@@ -609,10 +627,19 @@ class SQLiteDatabase:
                 if not active_route:
                     continue
 
-                path = active_route.path_nodes
+                # Check if route traverses or passes through u <-> v
+                path = active_route.path_nodes or []
                 has_edge = any((path[i] == u and path[i+1] == v) or (path[i] == v and path[i+1] == u) for i in range(len(path)-1))
+                if not has_edge and u in self.nodes and v in self.nodes and active_route.coordinates:
+                    from app.algorithms.routing import haversine_distance_meters
+                    u_c = Coordinate(lat=self.nodes[u]["lat"], lon=self.nodes[u]["lon"])
+                    v_c = Coordinate(lat=self.nodes[v]["lat"], lon=self.nodes[v]["lon"])
+                    u_near = any(haversine_distance_meters(c, u_c) < 450 for c in active_route.coordinates)
+                    v_near = any(haversine_distance_meters(c, v_c) < 450 for c in active_route.coordinates)
+                    has_edge = u_near and v_near
 
-                if has_edge:
+                # If blocked, reroute around obstruction; if unblocked and previously rerouted, restore optimal trajectory
+                if has_edge or (not is_blocked and active_route.is_rerouted):
                     amb = self.ambulances.get(inc.assigned_ambulance_id) if inc.assigned_ambulance_id else None
                     curr_coord = amb.current_location if amb else inc.pickup_coordinate
 
@@ -620,8 +647,8 @@ class SQLiteDatabase:
                         new_route = self.routing_engine.compute_route(
                             origin_coord=curr_coord,
                             dest_coord=inc.pickup_coordinate,
-                            is_reroute=True,
-                            reroute_reason=f"Dynamic detour: Roadblock reported between {u} and {v} ({reason})"
+                            is_reroute=is_blocked,
+                            reroute_reason=f"Dynamic detour: Roadblock reported between {u} and {v} ({reason})" if is_blocked else None
                         )
                         if new_route:
                             inc.stage1_route = new_route
@@ -633,8 +660,8 @@ class SQLiteDatabase:
                             new_route = self.routing_engine.compute_route(
                                 origin_coord=curr_coord,
                                 dest_coord=dest_hosp.coordinate,
-                                is_reroute=True,
-                                reroute_reason=f"Dynamic detour: Roadblock reported between {u} and {v} ({reason})"
+                                is_reroute=is_blocked,
+                                reroute_reason=f"Dynamic detour: Roadblock reported between {u} and {v} ({reason})" if is_blocked else None
                             )
                             if new_route:
                                 inc.stage2_route = new_route

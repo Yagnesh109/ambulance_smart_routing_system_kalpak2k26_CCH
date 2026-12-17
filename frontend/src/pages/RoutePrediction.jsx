@@ -133,7 +133,7 @@ export default function RoutePrediction() {
             <div className="flex items-center space-x-2">
               <Navigation className="w-4 h-4 text-blue-600" />
               <h3 className="font-bold text-slate-900 text-sm">
-                Solapur Road Network Polyline Trajectory
+                Metropolitan Road Network Polyline Trajectory
               </h3>
             </div>
             <StatusBadge status={selectedAmb.status} />

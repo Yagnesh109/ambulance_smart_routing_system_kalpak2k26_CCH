@@ -506,7 +506,7 @@ export default function Hospitals() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Solapur Heart & Trauma Institute"
+                placeholder="e.g. Apex Heart & Stroke Super-Specialty Institute"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200"
               />
             </div>
@@ -518,7 +518,7 @@ export default function Hospitals() {
                 required
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Street address in Solapur"
+                placeholder="Street address in Metropolitan Zone"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200"
               />
             </div>

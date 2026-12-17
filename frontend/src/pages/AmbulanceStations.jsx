@@ -134,7 +134,7 @@ export default function AmbulanceStations() {
             Ambulance Station Management
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Manage regional dispatch depots, base vehicle capacity, and coverage hubs across Solapur City.
+            Manage regional dispatch depots, vehicle capacity, and emergency coverage hubs across the metropolitan command network.
           </p>
         </div>
 

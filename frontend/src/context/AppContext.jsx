@@ -161,19 +161,19 @@ export function AppProvider({ children }) {
             const adminEmergencies = await adminApi.getEmergencies();
             if (adminEmergencies) {
               setEmergencies(adminEmergencies);
-              if (adminEmergencies.length > 0) {
-                const active = adminEmergencies.find(e => e.journey_stage !== 'COMPLETED') || adminEmergencies[0];
-                if (active) {
-                  setActiveJourney({
-                    emergencyId: active.id,
-                    emergency: active,
-                    ambulanceId: active.assigned_ambulance_id,
-                    hospitalId: active.destination_hospital_id,
-                    stageName: active.journey_stage,
-                    pickupRoute: active.stage1_route,
-                    hospitalRoute: active.stage2_route
-                  });
-                }
+              const active = adminEmergencies.find(e => e.journey_stage !== 'COMPLETED' && e.journey_stage !== 'CANCELLED') || null;
+              if (active) {
+                setActiveJourney({
+                  emergencyId: active.id,
+                  emergency: active,
+                  ambulanceId: active.assigned_ambulance_id,
+                  hospitalId: active.destination_hospital_id,
+                  stageName: active.journey_stage,
+                  pickupRoute: active.stage1_route,
+                  hospitalRoute: active.stage2_route
+                });
+              } else {
+                setActiveJourney(null);
               }
             }
           } catch (e) {

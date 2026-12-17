@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
@@ -18,6 +20,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.example.mediroute/driver_native"
     private var toneGenerator: ToneGenerator? = null
+    private var activeRingtone: Ringtone? = null
     private var permissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -61,22 +64,39 @@ class MainActivity : FlutterActivity() {
 
     private fun playAlarmBuzzer() {
         try {
+            // 1. Play Alarm / Notification Ringtone
+            if (activeRingtone == null) {
+                var alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                if (alarmUri == null) {
+                    alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                }
+                if (alarmUri == null) {
+                    alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                }
+                activeRingtone = RingtoneManager.getRingtone(applicationContext, alarmUri)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    activeRingtone?.isLooping = true
+                }
+            }
+            activeRingtone?.play()
+
+            // 2. Continuous Emergency Tone via ToneGenerator
             if (toneGenerator == null) {
                 toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 100)
             }
-            toneGenerator?.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 3500)
+            toneGenerator?.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 4000)
 
-            // Vibrate
+            // 3. Vibrate
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
                 val vibrator = vibratorManager.defaultVibrator
-                val timings = longArrayOf(0, 500, 200, 500, 200, 500)
-                val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
+                val timings = longArrayOf(0, 600, 250, 600, 250, 600, 250, 600)
+                val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255, 0, 255)
                 vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
             } else {
                 @Suppress("DEPRECATION")
                 val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                val timings = longArrayOf(0, 500, 200, 500, 200, 500)
+                val timings = longArrayOf(0, 600, 250, 600, 250, 600, 250, 600)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
                 } else {
@@ -91,6 +111,9 @@ class MainActivity : FlutterActivity() {
 
     private fun stopAlarmBuzzer() {
         try {
+            activeRingtone?.stop()
+            activeRingtone = null
+
             toneGenerator?.stopTone()
             toneGenerator?.release()
             toneGenerator = null

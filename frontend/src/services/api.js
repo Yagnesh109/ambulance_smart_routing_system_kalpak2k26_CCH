@@ -175,6 +175,16 @@ export const adminApi = {
     return response.data;
   },
 
+  async advanceEmergency(emergencyId) {
+    const response = await apiClient.post(`/admin/emergencies/${emergencyId}/advance`);
+    return response.data;
+  },
+
+  async createDemoDispatch() {
+    const response = await apiClient.post('/admin/emergencies/demo-dispatch');
+    return response.data;
+  },
+
   async resetSystem() {
     const response = await apiClient.post('/admin/system/reset');
     return response.data;

@@ -100,12 +100,12 @@ export default function EmergencyRequests() {
       },
       () => {
         setGeoLoading(false);
-        // Fallback to Solapur Center
+        // Fallback to Metropolitan Center
         setForm(prev => ({
           ...prev,
-          latitude: 17.6650,
-          longitude: 75.9080,
-          locationName: 'Saat Rasta Central (Simulated Fallback)'
+          latitude: 12.9352,
+          longitude: 77.6250,
+          locationName: 'Central Square Hub (Downtown)'
         }));
       },
       { timeout: 7000 }
@@ -401,7 +401,7 @@ export default function EmergencyRequests() {
 
               {/* Quick Preset Buttons */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase mr-1">Quick Solapur Spots:</span>
+                <span className="text-[10px] text-slate-400 font-bold uppercase mr-1">Quick City Spots:</span>
                 {quickLandmarks.map((lm, idx) => (
                   <button
                     key={idx}
@@ -508,7 +508,7 @@ export default function EmergencyRequests() {
               <span>Automatic Road Graph Node Snapping:</span>
             </p>
             <p className="text-[11px] text-blue-800">
-              Any coordinate picked on the map automatically links to the closest intersection node in the Solapur road network graph for Dijkstra calculation.
+              Any coordinate picked on the map automatically links to the closest intersection node in the metropolitan road network graph for Bidirectional A* calculation.
             </p>
           </div>
         </div>

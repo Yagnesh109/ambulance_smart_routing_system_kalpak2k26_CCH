@@ -21,6 +21,10 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
   void initState() {
     super.initState();
     _loadCurrentServer();
+    // Auto-login to Driver 1 by default for instantaneous launch
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoLoginDriver1();
+    });
   }
 
   Future<void> _loadCurrentServer() async {
@@ -28,6 +32,16 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
     setState(() {
       _ipController.text = ApiService.baseUrl;
     });
+  }
+
+  Future<void> _autoLoginDriver1() async {
+    final sess = await ApiService.getSession();
+    if (sess != null && mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DriverDashboardScreen()),
+      );
+      return;
+    }
   }
 
   Future<void> _handleLogin(String username, String password) async {
@@ -50,7 +64,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
       }
     } else {
       setState(() {
-        _errorMessage = res['message'] ?? 'Login failed. Check server IP and Wi-Fi.';
+        _errorMessage = res['message'] ?? 'Login failed. Check server IP and Wi-Fi connection.';
       });
     }
   }
@@ -64,7 +78,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
           children: [
             Icon(Icons.wifi, color: Colors.blue),
             SizedBox(width: 8),
-            Text('Server Wi-Fi Address', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Server Address', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
@@ -72,14 +86,39 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Enter the backend URL running on your PC (same Wi-Fi):',
+              'Select a preset or enter the backend URL:',
               style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ActionChip(
+                  label: const Text('Emulator (10.0.2.2)', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    _ipController.text = 'http://10.0.2.2:8000/api';
+                  },
+                ),
+                ActionChip(
+                  label: const Text('Wi-Fi (172.20.67.74)', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    _ipController.text = 'http://172.20.67.74:8000/api';
+                  },
+                ),
+                ActionChip(
+                  label: const Text('Localhost (127.0.0.1)', style: TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    _ipController.text = 'http://127.0.0.1:8000/api';
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _ipController,
               decoration: InputDecoration(
-                hintText: 'http://172.20.67.74:8000/api',
+                hintText: 'http://10.0.2.2:8000/api',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 prefixIcon: const Icon(Icons.link),
               ),
@@ -159,7 +198,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Emergency Ambulance Crew Mission Terminal',
+                  'Emergency Ambulance Crew Terminal',
                   style: TextStyle(
                     fontSize: 13,
                     color: Colors.blueGrey,
@@ -192,12 +231,12 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                     ),
                   ),
 
-                // 1-Click Fast Driver Demo Login Card
+                // ONLY ONE SINGLE DRIVER BY DEFAULT (Driver 1 - ALS Unit EMERG-01)
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: Colors.blue.shade900),
                   ),
                   child: Column(
@@ -207,7 +246,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            '1-TAP DRIVER DEMO LOGIN',
+                            'ASSIGNED AMBULANCE CREW',
                             style: TextStyle(
                               color: Colors.blueAccent,
                               fontSize: 11,
@@ -230,123 +269,81 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red.shade600,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              onPressed: _isLoading ? null : () => _handleLogin('driver1', 'driver123'),
-                              child: const Column(
-                                children: [
-                                  Text('Driver 1 (ALS)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  Text('Vehicle: EMERG-01', style: TextStyle(fontSize: 10, color: Colors.white70)),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF334155),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              onPressed: _isLoading ? null : () => _handleLogin('driver3', 'driver123'),
-                              child: const Column(
-                                children: [
-                                  Text('Driver 3 (ALS)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  Text('Vehicle: EMERG-03', style: TextStyle(fontSize: 10, color: Colors.white70)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Manual Credentials Form
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _usernameController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText: 'Driver Username',
-                          labelStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-                          prefixIcon: const Icon(Icons.person, color: Colors.blueGrey),
-                          filled: true,
-                          fillColor: const Color(0xFF0F172A),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                        ),
-                      ),
                       const SizedBox(height: 14),
-                      TextField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          labelStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-                          prefixIcon: const Icon(Icons.lock, color: Colors.blueGrey),
-                          filled: true,
-                          fillColor: const Color(0xFF0F172A),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+
+                      // Single Driver 1 Card
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.blue.shade800),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade600,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.local_hospital, color: Colors.white, size: 24),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Driver 1 (ALS Pilot)',
+                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                                  ),
+                                  Text(
+                                    'Vehicle: EMERG-01 • Central Station',
+                                    style: TextStyle(color: Colors.blueGrey, fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 18),
+
+                      // Single 1-Tap Launch Button
                       SizedBox(
                         width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
+                        height: 56,
+                        child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.blue.shade600,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            elevation: 4,
                           ),
-                          onPressed: _isLoading
-                              ? null
-                              : () => _handleLogin(_usernameController.text.trim(), _passwordController.text.trim()),
-                          child: _isLoading
-                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : const Text('Sign In to Mission Console', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          onPressed: _isLoading ? null : () => _handleLogin('driver1', 'driver123'),
+                          icon: _isLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                )
+                              : const Icon(Icons.login),
+                          label: Text(
+                            _isLoading ? 'CONNECTING...' : 'ENTER MISSION CONSOLE',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.5),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-                // Server Status Indicator
-                GestureDetector(
-                  onTap: _showServerSettingsModal,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.settings, size: 14, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Target Server: ${ApiService.baseUrl}',
-                        style: const TextStyle(color: Colors.grey, fontSize: 11),
-                      ),
-                    ],
-                  ),
+                Text(
+                  'Connected to: ${ApiService.baseUrl}',
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
                 ),
               ],
             ),

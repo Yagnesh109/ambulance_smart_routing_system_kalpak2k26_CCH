@@ -74,13 +74,13 @@ export default function AmbulanceManagement() {
   const handleOpenAdd = () => {
     setEditId(null);
     setForm({
-      vehicleNumber: 'MH-13-KL-' + Math.floor(1000 + Math.random() * 9000),
+      vehicleNumber: 'EMERG-' + String(ambulances.length + 1).padStart(2, '0'),
       type: 'Advanced Life Support (ALS)',
-      stationId: stations[0]?.id || 'STAT-01',
-      currentNodeId: 'N_CIVIL',
+      stationId: stations[0]?.id || 'STN_CENTRAL',
+      currentNodeId: 'N1',
       status: 'Available',
       driverName: '',
-      driverPhone: '+91 98220 ',
+      driverPhone: '+91 98450 12345',
       driverExperience: '4 years',
       fuelLevel: '95%',
       equipment: ['Oxygen cylinder', 'Defibrillator', 'Stretcher', 'First aid kit']

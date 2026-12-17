@@ -123,7 +123,7 @@ export default function Analytics() {
             Emergency Analytics & Response Reports
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Comprehensive telemetry on city response times, vehicle utilization, and hospital bed occupancy across Solapur.
+            Comprehensive telemetry on city response times, vehicle utilization, and hospital bed occupancy across the metropolitan zone.
           </p>
         </div>
 
@@ -210,7 +210,7 @@ export default function Analytics() {
               </h3>
               <p className="text-xs text-slate-500">Call distribution across last 7 days</p>
             </div>
-            <span className="text-xs font-bold text-blue-600">Solapur Metro</span>
+            <span className="text-xs font-bold text-blue-600">Metropolitan Command</span>
           </div>
 
           <div className="h-64">
@@ -269,7 +269,7 @@ export default function Analytics() {
               <h3 className="font-bold text-slate-900 text-sm">
                 Average Ambulance Response Time (minutes)
               </h3>
-              <p className="text-xs text-slate-500">Benchmark vs Solapur Target SLA of 5.0 mins</p>
+              <p className="text-xs text-slate-500">Benchmark vs Metropolitan Target SLA of 5.0 mins</p>
             </div>
             <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
               Within Target
@@ -314,7 +314,7 @@ export default function Analytics() {
               </h3>
               <p className="text-xs text-slate-500">Available vs Occupied ICU/Emergency beds</p>
             </div>
-            <span className="text-xs font-semibold text-slate-400">Live Solapur Feed</span>
+            <span className="text-xs font-semibold text-slate-400">Live Hospital Telemetry</span>
           </div>
 
           <div className="h-64">

@@ -47,6 +47,16 @@ class AmbulanceDispatchOptimizer:
         if not candidate_pool:
             return None
 
+        # Prioritize Driver 1's primary unit (AMB_ALS_01) so patient requests route to this single driver terminal
+        primary_amb = next((a for a in candidate_pool if a.id == "AMB_ALS_01"), None)
+        if primary_amb:
+            route = self.routing_engine.compute_route(
+                origin_coord=primary_amb.current_location,
+                dest_coord=pickup_coord
+            )
+            if route:
+                return primary_amb, route
+
         best_ambulance: Optional[Ambulance] = None
         best_route: Optional[RouteInfo] = None
         min_eta_minutes = float('inf')
